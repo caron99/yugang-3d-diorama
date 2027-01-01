@@ -1,0 +1,10 @@
+# local backups and working files
+backup/
+test1/
+prep_input.py
+source_candidate.png
+v*.html
+*.log
+.venv/
+__pycache__/
+node_modules/

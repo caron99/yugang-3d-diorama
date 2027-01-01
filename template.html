@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>台灣 7-ELEVEN 雨港微縮世界｜Three.js</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0a141f;font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif;}
+  canvas{display:block;}
+  #ui{position:fixed;left:14px;top:12px;z-index:10;color:#eaf2ff;pointer-events:none;max-width:min(92vw,450px);}
+  #ui .title{background:rgba(8,18,30,.62);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:10px 14px;backdrop-filter:blur(6px);}
+  #ui h1{font-size:17px;margin:0 0 4px;letter-spacing:.04em;}
+  #ui p{font-size:12.5px;line-height:1.55;margin:0;color:#bcd2e8;}
+  #ui b{color:#fff;}
+  #stripes{display:flex;height:5px;border-radius:3px;overflow:hidden;margin-bottom:8px;gap:2px;background:#fff;}
+  #stripes span{flex:1;} #stripes .o{background:#f58220}#stripes .g{background:#007a3d}#stripes .r{background:#e2181f}
+  #bar{display:none !important;}
+  #bar{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:10;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:96vw;}
+  #bar button{font-family:inherit;font-size:13px;color:#eaf2ff;background:rgba(10,24,40,.72);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:8px 16px;cursor:pointer;backdrop-filter:blur(6px);}
+  #bar button:hover{background:rgba(25,55,85,.85);}
+  #bar button.on{background:#c0392b;border-color:#ffb3ab;}
+  #env{position:fixed;right:14px;top:12px;z-index:10;color:#eaf2ff;background:rgba(8,18,30,.62);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:9px 12px;backdrop-filter:blur(6px);}
+  #env .row{display:flex;align-items:center;gap:6px;margin:3px 0;}
+  #env .row span{font-size:12px;color:#bcd2e8;width:34px;}
+  #env button{font-family:inherit;font-size:12px;color:#eaf2ff;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:4px 11px;cursor:pointer;}
+  #env button:hover{background:rgba(255,255,255,.22);}
+  #env button.on{background:#007a3d;border-color:#7be0a3;}
+  #loadfail{display:none;position:fixed;inset:auto 14px 64px 14px;z-index:20;color:#ffd9d4;background:rgba(60,12,12,.85);border:1px solid #ff8a7a;border-radius:10px;padding:10px 14px;font-size:13px;}
+  @media (max-width:700px){#ui p{display:none}#ui h1{font-size:15px}}
+  /* 空拍機 / 拍照 / 錄影工具列 */
+  #tools{position:fixed;left:14px;bottom:14px;z-index:12;display:flex;align-items:center;gap:8px;padding:8px;border-radius:999px;background:rgba(8,18,30,.62);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(6px);}
+  #tools button{position:relative;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.08);color:#eaf2ff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:background .15s,border-color .15s,transform .1s,color .15s;}
+  #tools button:hover{background:rgba(255,255,255,.2);}
+  #tools button:active{transform:scale(.94);}
+  #tools button svg{width:23px;height:23px;display:block;pointer-events:none;}
+  #tools button.on{background:#1f8a5a;border-color:#8ff0c0;color:#fff;}
+  #tools button.rec{background:#c0392b;border-color:#ffb3ab;color:#fff;animation:recPulse 1.15s ease-in-out infinite;}
+  @keyframes recPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,80,70,.55);}50%{box-shadow:0 0 0 7px rgba(255,80,70,0);}}
+  #recTime{display:none;font-size:12.5px;font-variant-numeric:tabular-nums;color:#ffc4be;padding-right:8px;}
+  #tools.recording #recTime{display:inline-block;}
+  #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30;}
+  #flash.go{animation:flashAnim .38s ease-out;}
+  @keyframes flashAnim{0%{opacity:.85;}100%{opacity:0;}}
+  #toast{position:fixed;left:50%;bottom:78px;transform:translate(-50%,8px);z-index:25;background:rgba(8,18,30,.82);border:1px solid rgba(255,255,255,.18);color:#eaf2ff;font-size:13px;padding:8px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;}
+  #toast.show{opacity:1;transform:translate(-50%,0);}
+  /* 拍照／錄影結果預覽與儲存視窗 */
+  #shotModal{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(4,10,18,.72);backdrop-filter:blur(4px);}
+  #shotModal.open{display:flex;}
+  #shotBox{background:rgba(12,24,38,.96);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:14px;max-width:90vw;max-height:92vh;display:flex;flex-direction:column;gap:10px;box-shadow:0 18px 60px rgba(0,0,0,.55);color:#eaf2ff;}
+  #shotTitle{font-size:14px;font-weight:700;letter-spacing:.03em;padding:0 2px;}
+  #shotMedia{display:flex;align-items:center;justify-content:center;background:#050b12;border-radius:10px;overflow:hidden;min-width:240px;min-height:120px;}
+  #shotMedia img,#shotMedia video{display:block;max-width:min(78vw,1060px);max-height:62vh;width:auto;height:auto;background:#000;}
+  #shotBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  #shotName{font-size:12px;color:#bcd2e8;flex:1;min-width:140px;word-break:break-all;}
+  #shotBar button,#shotLink{font-family:inherit;font-size:13px;color:#eaf2ff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:7px 15px;cursor:pointer;text-decoration:none;display:inline-block;line-height:1.25;}
+  #shotBar button:hover,#shotLink:hover{background:rgba(255,255,255,.22);}
+  #shotLink{background:#1f8a5a !important;border-color:#8ff0c0 !important;color:#fff !important;font-weight:700;}
+  #shotLink:hover{background:#26a56c !important;}
+  #shotHint{font-size:11.5px;line-height:1.5;color:#9fb7cf;padding:0 2px;}
+  #shotHint b{color:#d7e6f5;}
+  /* 載入畫面（在 3D 場景建置完成前先顯示，避免白畫面） */
+  #loading{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:#0a141f;color:#eaf2ff;transition:opacity .55s ease;}
+  #loading.hide{opacity:0;pointer-events:none;}
+  .ldBox{text-align:center;padding:24px 30px;}
+  .ldStripes{display:flex;height:6px;width:190px;margin:0 auto 16px;gap:3px;border-radius:3px;overflow:hidden;background:#fff;}
+  .ldStripes span{flex:1;} .ldStripes .o{background:#f58220} .ldStripes .g{background:#007a3d} .ldStripes .r{background:#e2181f}
+  .ldTitle{font-size:18px;font-weight:700;letter-spacing:.05em;margin-bottom:8px;}
+  .ldSub{font-size:12.5px;color:#a9c2da;margin-bottom:14px;line-height:1.6;}
+  .ldBar{width:200px;height:5px;margin:0 auto;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;}
+  .ldBar i{display:block;width:40%;height:100%;border-radius:99px;background:linear-gradient(90deg,#f58220,#e2181f,#007a3d);animation:ldMove 1.2s ease-in-out infinite;}
+  @keyframes ldMove{0%{transform:translateX(-110%);}100%{transform:translateX(370%);}}
+  /* 行動裝置觸控介面：虛擬搖桿＋升降按鈕 */
+  #touchCtl{position:fixed;left:14px;bottom:82px;z-index:12;display:none;align-items:flex-end;gap:12px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
+  body.touch #touchCtl{display:flex;}
+  @media (pointer:coarse){#touchCtl{display:flex;}}
+  #joyPad{width:118px;height:118px;border-radius:50%;background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.16),rgba(8,18,30,.58));border:1.5px solid rgba(255,255,255,.32);backdrop-filter:blur(6px);position:relative;touch-action:none;flex:0 0 auto;}
+  #joyPad::before,#joyPad::after{content:'';position:absolute;background:rgba(255,255,255,.18);pointer-events:none;}
+  #joyPad::before{left:14px;right:14px;top:50%;height:1px;}
+  #joyPad::after{top:14px;bottom:14px;left:50%;width:1px;}
+  #joyKnob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:rgba(255,255,255,.82);border:2px solid rgba(255,255,255,.95);box-shadow:0 4px 14px rgba(0,0,0,.45);pointer-events:none;will-change:transform;}
+  #upDown{display:flex;flex-direction:column;gap:8px;margin-bottom:6px;}
+  #upDown button{width:48px;height:48px;border-radius:50%;border:1.5px solid rgba(255,255,255,.32);background:rgba(8,18,30,.62);color:#eaf2ff;font-size:16px;line-height:1;cursor:pointer;backdrop-filter:blur(6px);touch-action:none;padding:0;}
+  #upDown button.active{background:#1f8a5a;border-color:#8ff0c0;}
+  @media (max-width:760px){
+    #env{right:8px;top:8px;padding:7px 9px;}
+    #env .row span{width:30px;font-size:11px;}
+    #env button{font-size:11px;padding:5px 9px;}
+    #tools{left:8px;bottom:10px;padding:6px;gap:6px;}
+    #tools button{width:46px;height:46px;}
+    #tools button svg{width:24px;height:24px;}
+    #touchCtl{left:8px;bottom:74px;gap:10px;}
+    #joyPad{width:116px;height:116px;}
+    #toast{bottom:208px;font-size:12px;}
+    #shotBox{padding:10px;max-width:96vw;}
+    #shotBar{justify-content:center;}
+    #shotLink,#shotBar button{font-size:12px;padding:8px 12px;}
+    #shotName{flex-basis:100%;text-align:center;}
+  }
+  @media (max-height:480px) and (pointer:coarse){
+    #touchCtl{bottom:66px;}
+    #joyPad{width:98px;height:98px;}
+    #joyKnob{width:42px;height:42px;margin:-21px 0 0 -21px;}
+    #upDown button{width:42px;height:42px;}
+    #env{padding:5px 8px;}
+    #env .row{margin:1px 0;}
+  }
+</style>
+<script>
+  window.__started = false;
+  setTimeout(function(){ if(!window.__started){ var f=document.getElementById('loadfail'); if(f) f.style.display='block'; } }, 25000);
+</script>
+</head>
+<body>
+<!-- 載入中畫面（3D 場景建置完成後自動淡出） -->
+<div id="loading">
+  <div class="ldBox">
+    <div class="ldStripes"><span class="o"></span><span class="g"></span><span class="r"></span></div>
+    <div class="ldTitle">台灣 7-ELEVEN 雨港微縮世界</div>
+    <div class="ldSub">正在載入 3D 場景與模型，第一次開啟約需 5～15 秒，請稍候…</div>
+    <div class="ldBar"><i></i></div>
+  </div>
+</div>
+<!-- 左上標題／操作說明面板已移除 -->
+<div id="env">
+  <div class="row"><span>時段</span>
+    <button data-mode="day" class="on">白天</button><button data-mode="dusk">黃昏</button><button data-mode="night">夜晚</button>
+  </div>
+  <div class="row"><span>天氣</span>
+    <button data-weather="rain">有雨</button><button data-weather="clear" class="on">無雨</button>
+  </div>
+</div>
+<div id="tools">
+  <button id="btnDrone" type="button" title="空拍機模式（V）：WASD／方向鍵移動、Q／E 升降、Shift 加速、拖曳滑鼠調整視角、滾輪拉近進入鏡頭視角" aria-label="空拍機模式">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="4.9" cy="6.1" r="2.7"/><circle cx="19.1" cy="6.1" r="2.7"/><circle cx="4.9" cy="17.9" r="2.7"/><circle cx="19.1" cy="17.9" r="2.7"/>
+      <path d="M7.1 7.9l2.4 2.2M16.9 7.9l-2.4 2.2M7.1 16.1l2.4-2.2M16.9 16.1l-2.4-2.2"/>
+      <rect x="9" y="9.3" width="6" height="5.4" rx="1.5" fill="currentColor" stroke="none"/>
+      <circle cx="12" cy="12" r="1.15" fill="#0b1622" stroke="none"/>
+    </svg>
+  </button>
+  <button id="btnPhoto" type="button" title="拍照：將目前視角存成 PNG 圖片" aria-label="拍照">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 8.2h3l1.4-2.2h7.2L17 8.2h3a1.3 1.3 0 0 1 1.3 1.3v8.2A1.3 1.3 0 0 1 20 19H4a1.3 1.3 0 0 1-1.3-1.3V9.5A1.3 1.3 0 0 1 4 8.2z"/>
+      <circle cx="12" cy="13.4" r="3.4"/>
+      <circle cx="17.6" cy="10.8" r=".75" fill="currentColor" stroke="none"/>
+    </svg>
+  </button>
+  <button id="btnRec" type="button" title="錄影：點擊開始錄影（目前視角），再點一次結束並儲存影片" aria-label="開始或結束錄影">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2.6" y="6.6" width="13.4" height="10.8" rx="2.4"/>
+      <path d="M16 10.4l4.6-2.6v8.4L16 13.6z"/>
+      <circle cx="9.3" cy="12" r="3.1" fill="currentColor" stroke="none"/>
+    </svg>
+  </button>
+  <span id="recTime">00:00</span>
+</div>
+<div id="touchCtl">
+  <div id="joyPad" aria-label="移動搖桿"><div id="joyKnob"></div></div>
+  <div id="upDown">
+    <button id="btnUp" type="button" aria-label="上升" title="上升（E）">▲</button>
+    <button id="btnDown" type="button" aria-label="下降" title="下降（Q）">▼</button>
+  </div>
+</div>
+<div id="flash"></div>
+<div id="toast"></div>
+<div id="shotModal" role="dialog" aria-modal="true">
+  <div id="shotBox">
+    <div id="shotTitle">拍照結果</div>
+    <div id="shotMedia"></div>
+    <div id="shotBar">
+      <span id="shotName"></span>
+      <a id="shotLink" href="#" download>下載檔案</a>
+      <button id="shotSave" type="button">另存…</button>
+      <button id="shotCopy" type="button">複製圖片</button>
+      <button id="shotOpen" type="button">新分頁開啟</button>
+      <button id="shotClose" type="button">關閉</button>
+    </div>
+    <div id="shotHint">若下載或另存沒有反應，表示目前預覽視窗不允許存檔；請用 Chrome／Edge 直接開啟 <b>index.html</b> 後再操作（或按「新分頁開啟」）。</div>
+  </div>
+</div>
+<div id="bar">
+  <button id="btnMap">場景：雨港門市</button>
+  <button id="btnUmbrella" class="on">收傘（F）</button>
+  <button id="btnRun">切換奔跑（Shift）</button>
+  <button id="btnReset">重置道具（R）</button>
+  <button id="btnCam">鏡頭：自由（C）</button>
+</div>
+<div id="loadfail">頁面程式未能啟動，請重新整理；若持續失敗請回報瀏覽器主控台錯誤。</div>
+
+<script type="module">
+// 先讓「載入中」畫面完成第一次繪製，再開始執行 3D 場景建置（避免開啟時一片空白）
+setTimeout(function(){
+  try {
+/*__BUNDLE__*/
+  } catch(err){
+    window.__appError = String(err && err.stack || err);
+    var sub = document.querySelector('#loading .ldSub');
+    if(sub) sub.textContent = '載入失敗：' + (err && err.message ? err.message : err);
+    var f = document.getElementById('loadfail');
+    if(f){ f.style.display = 'block'; f.textContent = '載入失敗：' + (err && err.message ? err.message : err); }
+    try { console.error(err); } catch(e){}
+  }
+  var ld = document.getElementById('loading');
+  if(ld && !window.__appError){
+    setTimeout(function(){ ld.classList.add('hide'); }, 140);
+    setTimeout(function(){ if(ld.parentNode) ld.parentNode.removeChild(ld); }, 900);
+  }
+}, 80);
+</script>
+</body>
+</html>
